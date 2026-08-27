@@ -5,20 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jalur Evakuasi & Titik Kumpul Desa Ketep</title>
     
-    <!-- Leaflet CSS & JS -->
+    <!-- Leaflet CSS & JS (Lokal Offline) -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="lib/leaflet.js"></script>
 
-    <!-- Plugin Leaflet Locate Control (Untuk Lokasi Pengguna/GPS) -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.css" />
-    <script src="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.js" charset="utf-8"></script>
+    <!-- Plugin Leaflet Locate Control (Lokal Offline) -->
+    <link rel="stylesheet" href="lib/L.Control.Locate.min.css" />
+    <script src="lib/L.Control.Locate.min.js" charset="utf-8"></script>
 
     <style>
         * { box-sizing: border-box; }
         body, html { margin: 0; padding: 0; height: 100%; font-family: Arial, sans-serif; background: #e0e0e0; }
         
         #app-container { display: flex; height: 100vh; width: 100vw; padding: 10px; gap: 10px; }
-        #map-wrapper { flex-grow: 1; height: 100%; border: 2px solid #000; position: relative; border-radius: 4px; overflow: hidden; background: #f4f3f0; }
+        #map-wrapper { flex-grow: 1; height: 100%; border: 2px solid #000; position: relative; border-radius: 4px; overflow: hidden; background: #ffffff; }
         #map { width: 100%; height: 100%; }
         
         #sidebar { 
@@ -98,35 +98,37 @@
 </div>
 
 <script>
-    // Inisialisasi Peta
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(err => console.log(err));
+    }
+
     const map = L.map('map');
+    
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
 
-    // Fitur Lokasi Pengguna (GPS Real-Time)
+    setTimeout(() => {
+        map.invalidateSize();
+    }, 300);
+
     L.control.locate({
         position: 'topleft',
         flyTo: true,
         keepCurrentZoomLevel: false,
         showCompass: true,
         drawCircle: true,
-        strings: {
-            title: "Tampilkan Posisi Saya Saat Ini"
-        }
+        strings: { title: "Tampilkan Posisi Saya Saat Ini" }
     }).addTo(map);
 
-    // Data Titik Kumpul Presisi
     const titikKumpulData = [
         { id: 1, nama: "TITIK KUMPUL 1 - LAPANGAN DESA KETEP", detail: "ASSEMBLY POINT 1", lat: -7.4985, lng: 110.3780 },
         { id: 2, nama: "TITIK KUMPUL 2 - BALAI DESA KETEP", detail: "ASSEMBLY POINT 2", lat: -7.499778881261391, lng: 110.3775539 },
         { id: 3, nama: "TITIK KUMPUL 3 - KETEP PASS", detail: "ASSEMBLY POINT 3", lat: -7.4938, lng: 110.3838 }
     ];
 
-    // Load Data GeoJSON Asinkron
     Promise.all([
         fetch('data/batas_ketep.geojson').then(res => res.json()).catch(() => null),
         fetch('data/jalur_evakuasi.geojson').then(res => res.json()).catch(() => null)
     ]).then(([dataBatas, dataJalan]) => {
-        
         if (dataBatas) {
             const layerBatas = L.geoJSON(dataBatas, {
                 style: { color: '#d32f2f', weight: 3, dashArray: '6, 6', fillColor: '#ffee58', fillOpacity: 0.25 }
@@ -143,7 +145,6 @@
         }
     });
 
-    // Menampilkan Titik Kumpul & Sidebar List
     const listContainer = document.getElementById('list-titik');
     titikKumpulData.forEach(item => {
         const iconMarker = L.divIcon({
