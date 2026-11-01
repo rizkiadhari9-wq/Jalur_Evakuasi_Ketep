@@ -3,172 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Jalur Evakuasi & Titik Kumpul Desa Ketep</title>
-    
-    <!-- Leaflet CSS & JS (Lokal Offline) -->
+    <title>Peta Evakuasi Ketep</title>
+    <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="lib/leaflet.js"></script>
-
-    <!-- Plugin Leaflet Locate Control (Lokal Offline) -->
-    <link rel="stylesheet" href="lib/L.Control.Locate.min.css" />
-    <script src="lib/L.Control.Locate.min.js" charset="utf-8"></script>
-
-    <style>
-        * { box-sizing: border-box; }
-        body, html { margin: 0; padding: 0; height: 100%; font-family: Arial, sans-serif; background: #e0e0e0; }
-        
-        #app-container { display: flex; height: 100vh; width: 100vw; padding: 10px; gap: 10px; }
-        #map-wrapper { flex-grow: 1; height: 100%; border: 2px solid #000; position: relative; border-radius: 4px; overflow: hidden; background: #ffffff; }
-        #map { width: 100%; height: 100%; }
-        
-        #sidebar { 
-            width: 420px; background: #ffffff; border: 2px solid #000; display: flex; 
-            flex-direction: column; padding: 15px; border-radius: 4px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
-        }
-        
-        @media (max-width: 768px) {
-            #app-container { flex-direction: column-reverse; }
-            #sidebar { width: 100%; height: 40%; }
-            #map-wrapper { height: 60%; }
-        }
-
-        .title-header { text-align: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 12px; }
-        .title-header h1 { margin: 0; font-size: 16px; font-weight: bold; text-transform: uppercase; color: #000; }
-        .title-header h2 { margin: 4px 0 0 0; font-size: 13px; color: #d32f2f; font-weight: bold; }
-        
-        .list-container { flex-grow: 1; overflow-y: auto; padding-right: 5px; margin-bottom: 10px; }
-        .item-titik { 
-            display: flex; align-items: center; gap: 10px; margin-bottom: 8px; 
-            padding: 8px; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; background: #fafafa;
-            transition: background 0.2s;
-        }
-        .item-titik:hover { background: #e8f5e9; border-color: #1b5e20; }
-        
-        .badge-icon { 
-            background: #1b5e20; color: white; width: 28px; height: 28px; 
-            display: flex; align-items: center; justify-content: center; 
-            font-weight: bold; border-radius: 3px; font-size: 13px; flex-shrink: 0;
-        }
-        
-        .item-text b { font-size: 12px; display: block; color: #000; }
-        .item-text span { color: #555; font-style: italic; font-size: 11px; }
-        
-        .legend-section { border-top: 2px solid #000; padding-top: 10px; font-size: 11px; }
-        .legend-title { font-size: 13px; font-weight: bold; text-decoration: underline; margin-bottom: 8px; display: block; }
-        .legend-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-        .legend-symbol { width: 40px; display: flex; justify-content: center; align-items: center; }
-        
-        .sym-border { width: 30px; height: 0; border-top: 3px dashed #d32f2f; }
-        .sym-road { width: 30px; height: 4px; background: #222222; }
-        
-        .leaflet-marker-icon.custom-number-icon {
-            background: #1b5e20; border: 2px solid #ffffff; color: white;
-            font-weight: bold; text-align: center; border-radius: 4px;
-            line-height: 24px; font-size: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.4);
-        }
-    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
-<div id="app-container">
-    <div id="map-wrapper">
-        <div id="map"></div>
+    <div id="header">
+        <h2><i class="fa-solid fa-person-walking-arrow-right"></i> EVAKUASI DESA KETEP</h2>
+        <button id="btn-gps" onclick="lacakLokasi()"><i class="fa-solid fa-location-crosshairs"></i> Posisi Saya</button>
     </div>
-
-    <div id="sidebar">
-        <div class="title-header">
-            <h1>JALUR EVAKUASI & TITIK KUMPUL</h1>
-            <h2>DESA KETEP</h2>
-        </div>
-
-        <div class="list-container" id="list-titik"></div>
-
-        <div class="legend-section">
-            <span class="legend-title">LEGENDA PETA (Legend)</span>
-            <div class="legend-row">
-                <div class="legend-symbol"><div class="sym-border"></div></div>
-                <div><b>Batas Desa Ketep</b> / <i>Ketep Borderline</i></div>
-            </div>
-            <div class="legend-row">
-                <div class="legend-symbol"><div class="sym-road"></div></div>
-                <div><b>Jaringan Jalan RBI</b> / <i>Evacuation Routes</i></div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('sw.js').catch(err => console.log(err));
-    }
-
-    const map = L.map('map');
-    
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
-
-    setTimeout(() => {
-        map.invalidateSize();
-    }, 300);
-
-    L.control.locate({
-        position: 'topleft',
-        flyTo: true,
-        keepCurrentZoomLevel: false,
-        showCompass: true,
-        drawCircle: true,
-        strings: { title: "Tampilkan Posisi Saya Saat Ini" }
-    }).addTo(map);
-
-    const titikKumpulData = [
-        { id: 1, nama: "TITIK KUMPUL 1 - LAPANGAN DESA KETEP", detail: "ASSEMBLY POINT 1", lat: -7.4985, lng: 110.3780 },
-        { id: 2, nama: "TITIK KUMPUL 2 - BALAI DESA KETEP", detail: "ASSEMBLY POINT 2", lat: -7.499778881261391, lng: 110.3775539 },
-        { id: 3, nama: "TITIK KUMPUL 3 - KETEP PASS", detail: "ASSEMBLY POINT 3", lat: -7.4938, lng: 110.3838 }
-    ];
-
-    Promise.all([
-        fetch('data/batas_ketep.geojson').then(res => res.json()).catch(() => null),
-        fetch('data/jalur_evakuasi.geojson').then(res => res.json()).catch(() => null)
-    ]).then(([dataBatas, dataJalan]) => {
-        if (dataBatas) {
-            const layerBatas = L.geoJSON(dataBatas, {
-                style: { color: '#d32f2f', weight: 3, dashArray: '6, 6', fillColor: '#ffee58', fillOpacity: 0.25 }
-            }).addTo(map);
-            map.fitBounds(layerBatas.getBounds());
-        } else {
-            map.setView([-7.499778, 110.377553], 15);
+    <div id="map"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="app.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').then(() => console.log("Mode Offline Siap!"));
         }
-
-        if (dataJalan) {
-            L.geoJSON(dataJalan, {
-                style: { color: '#222222', weight: 3.5, opacity: 0.9 }
-            }).addTo(map);
-        }
-    });
-
-    const listContainer = document.getElementById('list-titik');
-    titikKumpulData.forEach(item => {
-        const iconMarker = L.divIcon({
-            className: 'custom-number-icon',
-            html: item.id,
-            iconSize: [26, 26],
-            iconAnchor: [13, 13]
-        });
-        
-        const marker = L.marker([item.lat, item.lng], { icon: iconMarker }).addTo(map);
-        marker.bindPopup(`<b>${item.nama}</b><br><i>${item.detail}</i>`);
-
-        const div = document.createElement('div');
-        div.className = 'item-titik';
-        div.onclick = () => map.flyTo([item.lat, item.lng], 17);
-        div.innerHTML = `
-            <div class="badge-icon">${item.id}</div>
-            <div class="item-text">
-                <b>${item.nama}</b>
-                <span>${item.detail}</span>
-            </div>
-        `;
-        listContainer.appendChild(div);
-    });
-</script>
+    </script>
 </body>
 </html>
